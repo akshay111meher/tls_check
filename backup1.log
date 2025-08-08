@@ -1,0 +1,34 @@
+use rustls::version::TLS13;
+use rustls::{ClientConfig, ClientConnection};
+use std::io::{Read, Write};
+use std::net::TcpStream;
+use std::sync::Arc;
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    println!("Start!");
+    env_logger::builder().parse_default_env().init();
+
+    // 1) Build a config that verifies with system roots (verification happens during handshake)
+    let root_store =
+        rustls::RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+
+    let cfg = ClientConfig::builder_with_protocol_versions(&vec![&TLS13])
+        .with_root_certificates(root_store)
+        .with_no_client_auth();
+
+    // 2) Connect and drive the handshake
+    let server_name = "sk.arb1.marlin.org".try_into()?;
+    let mut conn = ClientConnection::new(Arc::new(cfg), server_name)?;
+
+    let mut tcp = TcpStream::connect("3.6.19.53:443")?;
+    let mut tls = rustls::Stream::new(&mut conn, &mut tcp);
+
+    tls.write_all(b"GET /getContractDetails HTTP/1.1\r\nHost: sk.arb1.marlin.org\r\nConnection: close\r\n\r\n")?;
+    let mut body = Vec::new();
+    tls.read_to_end(&mut body)?;
+
+    log::info!("{}", String::from_utf8_lossy(&body));
+
+    Ok(())
+}

@@ -3,7 +3,15 @@ use curl::easy::{Easy2, Handler, InfoType, WriteError};
 struct Tap;
 impl Handler for Tap {
     fn debug(&mut self, kind: InfoType, data: &[u8]) {
-        log::info!("* {:?}: {}", kind, String::from_utf8_lossy(data));
+        match kind {
+            InfoType::Text | InfoType::HeaderIn | InfoType::HeaderOut => {
+                log::info!("* {:?}: {}", kind, String::from_utf8_lossy(data));
+            }
+            InfoType::DataIn | InfoType::DataOut | InfoType::SslDataIn | InfoType::SslDataOut => {
+                log::info!("* {:?}: {}", kind, hex::encode(data));
+            }
+            _ => unimplemented!(),
+        }
         // log::info!("* {:?}", kind);
     }
     fn write(&mut self, data: &[u8]) -> Result<usize, WriteError> {
